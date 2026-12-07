@@ -19,7 +19,10 @@
 # START asks for nb. nbd gives the radio back by itself (exit code 3, then
 # datv here) after NB_IDLE_EXIT seconds with no app connected. A DATV start
 # from any client (dt/zynqrx/process = start) stops nbd and switches to
-# datv, so the two never fight; the matching stop switches back to nb.
+# datv, so the two never fight; the matching stop switches back to nb only
+# when that start had taken the radio from nb. A stop while the board was
+# already in datv (boot mode, or cmd/nb/mode datv) leaves the radio free, so
+# a client reading IIOD itself (iOS-DATV's Zynq interne) can take it.
 #
 # Files live on the SD card (the root filesystem is in RAM and jffs2 is
 # almost full): /boot/nb/nbd, nb.conf, this script, the FFTW wisdom, the
@@ -30,6 +33,8 @@
 NB_DIR=${NB_DIR:-/boot/nb}
 MODE_FILE=$NB_DIR/mode
 RUN_FLAG=/tmp/nb.run
+# Present while datv mode was entered by a DATV start that left nb.
+DATV_FROM_NB=/tmp/nb.datv_from_nb
 LOG=/tmp/nbd.log
 NBD_ARGS="--source pluto --ws 8073"
 NB_BOOT_MODE=datv
@@ -143,6 +148,8 @@ boot)
                 while read -r topic m; do
                     case "$topic" in
                     cmd/nb/mode)
+                        # A mode asked for explicitly holds: no automatic return.
+                        rm -f "$DATV_FROM_NB"
                         if [ "$m" = "$(current)" ]; then pub state/nb/mode "$m"; else switch "$m"; fi
                         ;;
                     dt/zynqrx/process)
@@ -154,9 +161,11 @@ boot)
                         last_proc=$m
                         if [ "$m" = start ] && [ "$(current)" = nb ]; then
                             log "DATV reception started: leaving nb"
+                            touch "$DATV_FROM_NB"
                             switch datv
-                        elif [ "$m" = stop ] && [ "$(current)" = datv ]; then
+                        elif [ "$m" = stop ] && [ "$(current)" = datv ] && [ -f "$DATV_FROM_NB" ]; then
                             log "DATV reception stopped: back to nb"
+                            rm -f "$DATV_FROM_NB"
                             switch nb
                         fi
                         ;;

@@ -2,6 +2,10 @@ Récepteur et émetteur BLU QO-100 bande étroite pour carte Tezuka (FishBall 70
 
 Mode d'emploi complet : https://github.com/F4HSL-Yves/Android-NB/blob/main/docs/mode-emploi.md
 
+## Nouveautés de la v1.30
+
+- **La carte ne reprend plus la réception après un arrêt DATV si elle n'était pas en NB** : jusqu'ici, chaque arrêt d'une réception DATV (zynqrx) relançait le récepteur NB, même quand la carte n'avait jamais été en NB (elle démarre en mode DATV). nbd reprenait alors l'AD9363 et un client qui lit lui-même la radio par IIOD (Zynq interne d'iOS-DATV, SDR Console…) la trouvait occupée. Le retour automatique en NB ne se fait plus que si la réception DATV avait interrompu le NB. Aucune mise à jour des applis n'est nécessaire : elles installent la nouvelle version sur la carte au START suivant.
+
 ## Nouveautés de la v1.29
 
 - **Suivi de la balise PSK plus calme et plus sûr** : depuis la v1.23, la boucle de suivi était trop nerveuse. Un seul instant bruité (balise faible, porteuse qui passe) faisait croire à une forte dérive du LNB. La carte continuait sur cette fausse dérive, perdait la balise, puis se recalait parfois ailleurs (vu sur une FishBall : jusqu'à 105 kHz de la balise). Maintenant, un à-coup isolé ne compte plus, seule une erreur qui dure est suivie. Quand la balise est perdue de vue, la dérive estimée revient vers sa moyenne au lieu d'être prolongée. Après une perte, la recherche reprend d'abord là où était la balise.
