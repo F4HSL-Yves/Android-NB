@@ -55,6 +55,13 @@ class NbConnection {
         private set
     var paTempC by mutableStateOf<Double?>(null)
         private set
+    /**
+     * LNB supply as the Arduino reports it (arduino/status/polar: "13" or
+     * "18" volts), null while unknown. The app asks for 13 V while it
+     * listens and gives 18 V back at STOP (arduino/polar).
+     */
+    var lnbPolar by mutableStateOf<String?>(null)
+        private set
     /** nbd's transmitter. */
     var tx by mutableStateOf<NbProtocol.TxStatus?>(null)
     /** Last automatic TX calibration (bumped on each result). */
@@ -138,6 +145,8 @@ class NbConnection {
         // is still connecting boardMode is not known yet, and a STOP pressed
         // then must free the radio all the same ("datv" twice is harmless).
         val release = releaseBoard && boardMode != "datv"
+        // LNB back to 18 V at STOP, whatever the board's mode.
+        val polarBack = releaseBoard
         val releaseHost = lastHost
         pttOff()
         pttThread?.join(3000)
@@ -157,13 +166,16 @@ class NbConnection {
             if (m != null) {
                 if (restore != null && call != null) runCatching { m.publish("cmd/pluto/$call/tx/stream/mode", restore) }
             }
-            if (release) {
-                // On the open link if there is one, else on a short one: the
-                // broker link may still be connecting or retrying.
-                val sent = m != null && runCatching { m.publish("cmd/nb/mode", "datv") }.isSuccess
+            // On the open link if there is one, else on a short one: the
+            // broker link may still be connecting or retrying.
+            val last = ArrayList<Pair<String, String>>()
+            if (polarBack) last.add(TOPIC_POLAR to POLAR_IDLE)
+            if (release) last.add("cmd/nb/mode" to "datv")
+            if (last.isNotEmpty()) {
+                val sent = m != null && runCatching { for ((t, v) in last) m.publish(t, v) }.isSuccess
                 if (!sent && releaseHost != null) runCatching {
                     val once = MqttLite.connect(releaseHost, clientId = "android-nb-stop-" + (System.nanoTime() % 100000), timeoutMs = 2000)
-                    try { once.publish("cmd/nb/mode", "datv") } finally { once.close() }
+                    try { for ((t, v) in last) once.publish(t, v) } finally { once.close() }
                 }
             }
             mqtt?.close()
@@ -175,6 +187,7 @@ class NbConnection {
         stopAudio()
         link = Link.DISCONNECTED
         mqttUp = false
+        lnbPolar = null
     }
 
     private fun mqttLoop(host: String, requestNb: Boolean) {
@@ -190,6 +203,10 @@ class NbConnection {
                 m.subscribe("dt/pluto/+/tx/gain")
                 m.subscribe("arduino/status/ptt")
                 m.subscribe("arduino/status/pa/temp")
+                m.subscribe(TOPIC_POLAR_STATUS)
+                // LNB in 13 V while the app listens; sent again on every new
+                // broker link (board or Arduino restarted meanwhile).
+                m.publish(TOPIC_POLAR, POLAR_LISTEN)
                 if (askNb) {
                     m.publish("cmd/nb/mode", "nb")
                     askNb = false
@@ -235,6 +252,10 @@ class NbConnection {
             vArduinoPtt = on
             arduinoReports++
             main.post { arduinoPtt = on }
+            return
+        }
+        if (topic == TOPIC_POLAR_STATUS) {
+            main.post { lnbPolar = payload }
             return
         }
         if (topic == "arduino/status/pa/temp") {
@@ -536,5 +557,10 @@ class NbConnection {
 
     companion object {
         private const val RETRY_MS = 1500L
+        /** LNB polarisation on the Arduino: "13" (V) or "18" (V). */
+        const val TOPIC_POLAR = "arduino/polar"
+        const val TOPIC_POLAR_STATUS = "arduino/status/polar"
+        const val POLAR_LISTEN = "13"
+        const val POLAR_IDLE = "18"
     }
 }
