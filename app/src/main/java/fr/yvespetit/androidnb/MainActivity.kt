@@ -930,6 +930,7 @@ private fun SettingsTab(
                 c.txMuted?.let { add(if (it) "RF coupée" else "RF active") }
                 c.arduinoPtt?.let { add("Arduino PTT " + if (it) "on" else "off") }
                 c.paTempC?.let { add(String.format(Locale.FRANCE, "PA %.1f °C", it)) }
+                c.lnbPolar?.let { add("LNB " + if (it.toIntOrNull() != null) "$it V" else it) }
             }
             if (board.isNotEmpty()) Text(board.joinToString(" • "), style = MaterialTheme.typography.bodySmall)
             if (tx != null && tx.state == "on") {
