@@ -92,12 +92,28 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import fr.yvespetit.androidnb.nb.NbConnection
 import fr.yvespetit.androidnb.nb.NbProtocol
 import java.util.Locale
 
+/**
+ * Holds the connection across Activity recreations (rotation, dark mode,
+ * language...): a recreated Activity gets the same NbConnection back, so the
+ * stream and the LNB (13 V) go on. Cleared only when the app is really
+ * closed, which is then a STOP: radio given back and LNB to 18 V.
+ */
+class ConnectionHolder : ViewModel() {
+    val connection = NbConnection()
+
+    override fun onCleared() {
+        connection.disconnect(releaseBoard = true)
+    }
+}
+
 class MainActivity : ComponentActivity() {
-    private val connection = NbConnection()
+    private val connection by lazy { ViewModelProvider(this)[ConnectionHolder::class.java].connection }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -127,10 +143,9 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        if (isFinishing) {
-            connection.disconnect(releaseBoard = true)
-            ListenService.set(this, false)
-        }
+        // A rotation recreates the Activity without finishing it: the
+        // connection (ConnectionHolder) and the service then go on.
+        if (isFinishing && !isChangingConfigurations) ListenService.set(this, false)
         super.onDestroy()
     }
 }
