@@ -2,6 +2,11 @@ Récepteur et émetteur BLU QO-100 bande étroite pour carte Tezuka (FishBall 70
 
 Mode d'emploi complet : https://github.com/F4HSL-Yves/Android-NB/blob/main/docs/mode-emploi.md
 
+## Nouveautés de la v1.33
+
+- **Plus d'échec « install.sh a échoué (code 1) » lors d'une mise à jour** : quand QO-100 NB tournait déjà sur la carte, l'installation relançait le mode NB puis s'arrêtait en erreur si la publication de l'état sur MQTT échouait, alors que tout était en place. Ce n'est plus qu'un avertissement et l'installation se termine.
+- **La cause d'un échec d'installation s'affiche** : l'appli montre maintenant les dernières lignes du script de la carte au lieu du seul code d'erreur, et install.sh dit clairement si la mémoire interne de la carte est pleine ou si la carte SD refuse l'écriture.
+
 ## Nouveautés de la v1.30
 
 - **La carte ne reprend plus la réception après un arrêt DATV si elle n'était pas en NB** : jusqu'ici, chaque arrêt d'une réception DATV (zynqrx) relançait le récepteur NB, même quand la carte n'avait jamais été en NB (elle démarre en mode DATV). nbd reprenait alors l'AD9363 et un client qui lit lui-même la radio par IIOD (Zynq interne d'iOS-DATV, SDR Console…) la trouvait occupée. Le retour automatique en NB ne se fait plus que si la réception DATV avait interrompu le NB. Aucune mise à jour des applis n'est nécessaire : elles installent la nouvelle version sur la carte au START suivant.
