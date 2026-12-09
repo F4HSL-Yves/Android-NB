@@ -125,8 +125,14 @@ class BoardInstaller(private val context: Context) {
             }
             log("Démarrage automatique et lancement…")
             val (code, out) = exec(session, "sh /boot/nb/install.sh 2>&1")
-            out.lines().filter { it.isNotBlank() }.forEach(log)
-            if (code != 0) throw IllegalStateException("install.sh a échoué (code $code)")
+            val outLines = out.lines().filter { it.isNotBlank() }
+            outLines.forEach(log)
+            // The START banner only keeps the last line: carry the script's
+            // own last words in the error, or the cause is lost.
+            if (code != 0) throw IllegalStateException(
+                "install.sh a échoué (code $code)" +
+                    outLines.takeLast(3).joinToString(" / ", prefix = " : ").takeIf { outLines.isNotEmpty() }.orEmpty(),
+            )
             prefs.edit().putLong("installed_$host", appVersion).putString("installed_tag_$host", bundle.tag)
                 .putString("password", password).apply()
             log("Terminé : QO-100 NB ${bundle.tag} est installé sur la carte.")
