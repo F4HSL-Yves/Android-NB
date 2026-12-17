@@ -90,6 +90,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
@@ -321,6 +322,12 @@ private fun MainScreen(c: NbConnection) {
             c.setNr(prefs.getInt("nr", 0))
             if (prefs.contains("beacon_hz")) c.setBeacon(prefs.getLong("beacon_hz", Qo100.PSK_BEACON_HZ))
             if (prefs.contains("rx_gain_db")) c.setRxGain(prefs.getInt("rx_gain_db", -1).takeIf { it >= 0 })
+            // nbd starts again with its defaults after an idle exit: the
+            // receive filter and the AGC chosen in the app are ours.
+            if (prefs.contains("filter_low_hz") && prefs.contains("filter_high_hz")) {
+                c.setFilter(prefs.getInt("filter_low_hz", 200), prefs.getInt("filter_high_hz", 2800))
+            }
+            if (prefs.contains("agc")) c.setAgc(prefs.getInt("agc", 3))
             tuneTo(dial)
             c.setRit(rit)
             if (hello.tx) {
@@ -545,7 +552,8 @@ private fun HomeTab(
                     }
                     OutlinedButton(onClick = { onTune(dial + step) }) { Text("+") }
                 }
-                ChipRow("Pas", steps, step, { if (it >= 1000) "${it / 1000} kHz" else "$it Hz" }, onStep)
+                // Narrow title and gaps: the four steps fit on a small phone.
+                ChipRow("Pas", steps, step, { if (it >= 1000) "${it / 1000} kHz" else "$it Hz" }, titleWidth = 34.dp, gap = 4.dp, onPick = onStep)
 
                 // RIT: listen beside the dial, the uplink stays put.
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -962,6 +970,7 @@ private fun SettingsTab(
       if (!txTab) {
         Section("Réception")
         ChipRow("Filtre", filters, filters.firstOrNull { it.low == status?.filterLowHz && it.high == status?.filterHighHz }, { it.label }) {
+            prefs.edit().putInt("filter_low_hz", it.low).putInt("filter_high_hz", it.high).apply()
             c.setFilter(it.low, it.high)
         }
         run {
@@ -992,16 +1001,19 @@ private fun SettingsTab(
                 }
             }
         }
-        ChipRow("AGC", agcModes, agcModes.firstOrNull { it.second == status?.agc }, { it.first }) { c.setAgc(it.second) }
+        ChipRow("AGC", agcModes, agcModes.firstOrNull { it.second == status?.agc }, { it.first }) {
+            prefs.edit().putInt("agc", it.second).apply()
+            c.setAgc(it.second)
+        }
         ChipRow("Bruit", nrModes, nrModes.firstOrNull { it.second == status?.nr }, { it.first }) {
             prefs.edit().putInt("nr", it.second).apply()
             c.setNr(it.second)
         }
-        ChipRow("Chute", waterfallRates, waterfallRate, { if (it == 0) "Off" else "$it/s" }, onWaterfallRate)
-        ChipRow("Spectre", spectrumShares, spectrumShare, { "$it %" }, onSpectrumShare)
-        ChipRow("Échelle", spectrumRanges, spectrumRange, { "$it dB" }, onSpectrumRange)
+        ChipRow("Chute", waterfallRates, waterfallRate, { if (it == 0) "Off" else "$it/s" }, onPick = onWaterfallRate)
+        ChipRow("Spectre", spectrumShares, spectrumShare, { "$it %" }, onPick = onSpectrumShare)
+        ChipRow("Échelle", spectrumRanges, spectrumRange, { "$it dB" }, onPick = onSpectrumRange)
         ChipRow("Débit", bitrates, status?.bitrate, { "${it / 1000}k" }) { c.setBitrate(it) }
-        ChipRow("Tampon", buffers, bufferPackets, { "${it * 20} ms" }, onBuffer)
+        ChipRow("Tampon", buffers, bufferPackets, { "${it * 20} ms" }, onPick = onBuffer)
         Text("S-mètre", style = MaterialTheme.typography.bodyMedium)
         DbSlider("S9 à", smeterS9.toFloat(), -100f..20f, true) { onSmeterS9(it.toDouble()) }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1243,13 +1255,16 @@ private fun SMeter(db: Double?, s9: Double) {
 }
 
 @Composable
-private fun <T> ChipRow(title: String, items: List<T>, selected: T?, label: (T) -> String, onPick: (T) -> Unit) {
+private fun <T> ChipRow(
+    title: String, items: List<T>, selected: T?, label: (T) -> String,
+    titleWidth: Dp = 64.dp, gap: Dp = 6.dp, onPick: (T) -> Unit,
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(gap),
         modifier = Modifier.horizontalScroll(rememberScrollState()),
     ) {
-        Text(title, modifier = Modifier.width(64.dp), style = MaterialTheme.typography.bodyMedium)
+        Text(title, modifier = Modifier.width(titleWidth), style = MaterialTheme.typography.bodyMedium)
         items.forEach { item ->
             FilterChip(selected = item == selected, onClick = { onPick(item) }, label = { Text(label(item)) })
         }
