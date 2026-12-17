@@ -323,11 +323,13 @@ private fun MainScreen(c: NbConnection) {
             if (prefs.contains("beacon_hz")) c.setBeacon(prefs.getLong("beacon_hz", Qo100.PSK_BEACON_HZ))
             if (prefs.contains("rx_gain_db")) c.setRxGain(prefs.getInt("rx_gain_db", -1).takeIf { it >= 0 })
             // nbd starts again with its defaults after an idle exit: the
-            // receive filter and the AGC chosen in the app are ours.
+            // receive filter, the AGC and the audio bitrate chosen in the app
+            // are ours.
             if (prefs.contains("filter_low_hz") && prefs.contains("filter_high_hz")) {
                 c.setFilter(prefs.getInt("filter_low_hz", 200), prefs.getInt("filter_high_hz", 2800))
             }
             if (prefs.contains("agc")) c.setAgc(prefs.getInt("agc", 3))
+            if (prefs.contains("bitrate")) c.setBitrate(prefs.getInt("bitrate", 16000))
             tuneTo(dial)
             c.setRit(rit)
             if (hello.tx) {
@@ -1012,7 +1014,10 @@ private fun SettingsTab(
         ChipRow("Chute", waterfallRates, waterfallRate, { if (it == 0) "Off" else "$it/s" }, onPick = onWaterfallRate)
         ChipRow("Spectre", spectrumShares, spectrumShare, { "$it %" }, onPick = onSpectrumShare)
         ChipRow("Échelle", spectrumRanges, spectrumRange, { "$it dB" }, onPick = onSpectrumRange)
-        ChipRow("Débit", bitrates, status?.bitrate, { "${it / 1000}k" }) { c.setBitrate(it) }
+        ChipRow("Débit", bitrates, status?.bitrate, { "${it / 1000}k" }) {
+            prefs.edit().putInt("bitrate", it).apply()
+            c.setBitrate(it)
+        }
         ChipRow("Tampon", buffers, bufferPackets, { "${it * 20} ms" }, onPick = onBuffer)
         Text("S-mètre", style = MaterialTheme.typography.bodyMedium)
         DbSlider("S9 à", smeterS9.toFloat(), -100f..20f, true) { onSmeterS9(it.toDouble()) }
