@@ -320,6 +320,7 @@ private fun MainScreen(c: NbConnection) {
             c.setPrefillPackets(bufferPackets)
             c.setNr(prefs.getInt("nr", 0))
             if (prefs.contains("agc")) c.setAgc(prefs.getInt("agc", 3))
+            if (prefs.contains("bitrate")) c.setBitrate(prefs.getInt("bitrate", 16000))
             if (prefs.contains("filter_low")) c.setFilter(prefs.getInt("filter_low", 200), prefs.getInt("filter_high", 2900))
             if (prefs.contains("beacon_hz")) c.setBeacon(prefs.getLong("beacon_hz", Qo100.PSK_BEACON_HZ))
             if (prefs.contains("rx_gain_db")) c.setRxGain(prefs.getInt("rx_gain_db", -1).takeIf { it >= 0 })
@@ -1006,7 +1007,10 @@ private fun SettingsTab(
         ChipRow("Chute", waterfallRates, waterfallRate, { if (it == 0) "Off" else "$it/s" }, onWaterfallRate)
         ChipRow("Spectre", spectrumShares, spectrumShare, { "$it %" }, onSpectrumShare)
         ChipRow("Échelle", spectrumRanges, spectrumRange, { "$it dB" }, onSpectrumRange)
-        ChipRow("Débit", bitrates, status?.bitrate, { "${it / 1000}k" }) { c.setBitrate(it) }
+        ChipRow("Débit", bitrates, status?.bitrate, { "${it / 1000}k" }) {
+            prefs.edit().putInt("bitrate", it).apply()
+            c.setBitrate(it)
+        }
         ChipRow("Tampon", buffers, bufferPackets, { "${it * 20} ms" }, onBuffer)
         Text("S-mètre", style = MaterialTheme.typography.bodyMedium)
         DbSlider("S9 à", smeterS9.toFloat(), -100f..20f, true) { onSmeterS9(it.toDouble()) }
