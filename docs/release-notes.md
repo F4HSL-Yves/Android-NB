@@ -2,6 +2,11 @@ Récepteur et émetteur BLU QO-100 bande étroite pour carte Tezuka (FishBall 70
 
 Mode d'emploi complet : https://github.com/F4HSL-Yves/Android-NB/blob/main/docs/mode-emploi.md
 
+## Nouveautés de la v1.34
+
+- **Le bouton « 10 kHz » du pas n'est plus coupé sur les petits écrans** : la ligne « Pas » de l'accueil est plus serrée, les quatre boutons tiennent sur la largeur.
+- **Le filtre, l'AGC et le débit audio de réception sont gardés** : l'appli les retient et les renvoie à la carte à chaque connexion. Jusqu'ici, la carte revenait à ses réglages par défaut (filtre 200–2800 Hz, AGC moyen, 16 kbit/s) dès que le récepteur redémarrait, par exemple après 2 minutes sans appli connectée.
+
 ## Nouveautés de la v1.33
 
 - **Plus d'échec « install.sh a échoué (code 1) » lors d'une mise à jour** : quand QO-100 NB tournait déjà sur la carte, l'installation relançait le mode NB puis s'arrêtait en erreur si la publication de l'état sur MQTT échouait, alors que tout était en place. Ce n'est plus qu'un avertissement et l'installation se termine.
