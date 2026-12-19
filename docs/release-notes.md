@@ -2,6 +2,10 @@ Récepteur et émetteur BLU QO-100 bande étroite pour carte Tezuka (FishBall 70
 
 Mode d'emploi complet : https://github.com/F4HSL-Yves/Android-NB/blob/main/docs/mode-emploi.md
 
+## Nouveautés de la v1.35
+
+- **Émission moins granuleuse** : le micro du téléphone était compressé en Opus pleine bande (jusqu'à 20 kHz) à 24 kbit/s, ce qui rendait la voix un peu rugueuse sur l'air. Il est maintenant encodé en mode voix sur 16 kHz, au même débit : tous les bits servent à la parole. Rien à changer sur la carte.
+
 ## Nouveautés de la v1.34
 
 - **Le pas de 10 kHz tient sur les petits écrans** : les rangées de boutons (Pas, Filtre, AGC…) sont un peu resserrées, le bouton « 10 kHz » n'est plus coupé sur les téléphones étroits.

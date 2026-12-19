@@ -15,10 +15,14 @@ import kotlin.math.log10
 import kotlin.math.max
 
 /**
- * Microphone to Opus for the transmitter: AudioRecord at 48 kHz mono, then
+ * Microphone to Opus for the transmitter: AudioRecord at 16 kHz mono, then
  * Android's own Opus encoder (MediaCodec, Android 10+), or the bundled
  * pure Java one (Concentus) on Android 8 and 9, which have no Opus
- * encoder. One packet per 20 ms is handed to [onPacket] with its
+ * encoder. 16 kHz, not 48: SSB keeps 200..2800 Hz, and at 24 kb/s a
+ * fullband (48 kHz) Opus stream spends its bits up to 20 kHz and comes out
+ * grainy in the voice band; a wideband one is clean speech. nbd decodes
+ * at 48 kHz whatever the encoder rate.
+ * One packet per 20 ms is handed to [onPacket] with its
  * sequence number. nbd needs the
  * stream to keep flowing while transmitting (it stops after 1 s without).
  *
@@ -65,10 +69,18 @@ class MicStreamer(private val onPacket: (seq: Int, opus: ByteArray) -> Unit) {
                     setInteger(MediaFormat.KEY_BIT_RATE, BITRATE)
                     setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, FRAME * 2 * 4)
                 }
-                codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_OPUS).apply {
-                    configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-                    start()
-                }
+                // A phone whose encoder refuses 16 kHz falls back to Concentus.
+                codec = runCatching {
+                    MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_OPUS).apply {
+                        try {
+                            configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                            start()
+                        } catch (e: Exception) {
+                            release()
+                            throw e
+                        }
+                    }
+                }.onFailure { Log.w(TAG, "Opus MediaCodec at $RATE Hz refused, using Concentus", it) }.getOrNull()
             }
             val soft = if (codec == null) softEncoder() else null
             val minBuf = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
@@ -138,15 +150,16 @@ class MicStreamer(private val onPacket: (seq: Int, opus: ByteArray) -> Unit) {
 
     companion object {
         private const val TAG = "MicStreamer"
-        const val RATE = 48000
-        const val FRAME = 960  // 20 ms
+        const val RATE = 16000
+        const val FRAME = 320  // 20 ms
         const val BITRATE = 24000
         private const val MAX_PACKET = 1275
 
-        /** Pure Java Opus encoder, same settings as Android's (VBR, 24 kb/s). */
-        fun softEncoder(): OpusEncoder = OpusEncoder(RATE, 1, OpusApplication.OPUS_APPLICATION_AUDIO).apply {
+        /** Pure Java Opus encoder: voice, wideband, VBR, 24 kb/s. */
+        fun softEncoder(): OpusEncoder = OpusEncoder(RATE, 1, OpusApplication.OPUS_APPLICATION_VOIP).apply {
             bitrate = BITRATE
             complexity = 5
+            setSignalType(io.github.jaredmdobson.concentus.OpusSignal.OPUS_SIGNAL_VOICE)
         }
 
         /** Peak of little-endian 16-bit PCM, dBFS. */
